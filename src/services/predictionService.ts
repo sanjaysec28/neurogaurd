@@ -46,7 +46,7 @@ export const LATEST_PREDICTION_STORAGE_KEY = 'neuroguard_latest_prediction';
 const PREDICTION_UPDATED_EVENT = 'neuroguard:latest-prediction-updated';
 
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'https://neuroguard-backend-7vsz.onrender.com'
+  import.meta.env.VITE_API_BASE_URL?.trim() || 'https://neuroguard-backend-7vsz.onrender.com'
 ).replace(/\/+$/, '');
 
 const REQUEST_TIMEOUT_MS = 45000;
