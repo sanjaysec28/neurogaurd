@@ -121,7 +121,7 @@ export const DashboardPage: React.FC = () => {
             Plant Fleet Overview
           </h1>
           <p className="text-sm text-[#64748B] mt-1">
-            Live FastAPI inference backend status, latest evaluated asset prediction, and illustrative plant layout.
+            Live FastAPI inference backend status, latest evaluated prediction, and 3D CNC machining centre reference.
           </p>
         </div>
 
@@ -151,7 +151,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Four Live-Backed KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 min-[1200px]:grid-cols-4 gap-4 lg:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
         {/* Card 1: Backend Connection */}
         <Card padding="md" className="h-full flex flex-col justify-between hover:border-[#CBD5E1] transition-colors">
           <div className="flex items-center justify-between gap-2 mb-3">
