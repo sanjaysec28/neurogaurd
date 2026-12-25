@@ -492,10 +492,16 @@ export const ProceduralCNCModel: React.FC<CNCModelProps> = ({
   );
 };
 
-export const CNC_GLB_MODEL_URL = '/models/cnc-vertical-machining-centre.glb';
+export const CNC_GLB_MODEL_URL = '/models/cnc-vertical-machining-centre4.glb';
+
+export interface GlbLoadMetadata {
+  meshCount: number;
+  boundingSize: [number, number, number];
+}
 
 interface GLBCNCModelProps extends CNCModelProps {
   url?: string;
+  onLoaded?: (meta: GlbLoadMetadata) => void;
 }
 
 export const GLBCNCModel: React.FC<GLBCNCModelProps> = ({
@@ -503,18 +509,40 @@ export const GLBCNCModel: React.FC<GLBCNCModelProps> = ({
   selectedComponent,
   spinSpindle,
   isSoftwareGl,
+  onLoaded,
 }) => {
   const gltf = useGLTF(url);
   const spindleCandidateRef = useRef<THREE.Object3D | null>(null);
 
-  const normalizedScene = useMemo(() => {
+  const { normalizedScene, metadata } = useMemo(() => {
     const clone = gltf.scene.clone(true);
     spindleCandidateRef.current = null;
+    let meshCount = 0;
 
     clone.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
-        child.castShadow = !isSoftwareGl;
-        child.receiveShadow = true;
+        const mesh = child as THREE.Mesh;
+        meshCount += 1;
+        mesh.castShadow = !isSoftwareGl;
+        mesh.receiveShadow = true;
+
+        if (isSoftwareGl && mesh.material) {
+          const adjustMaterial = (mat: THREE.Material): THREE.Material => {
+            const phys = mat as THREE.MeshPhysicalMaterial;
+            if (phys.isMeshPhysicalMaterial && typeof phys.transmission === 'number' && phys.transmission > 0) {
+              const clonedMat = phys.clone();
+              clonedMat.transmission = 0;
+              clonedMat.transparent = true;
+              clonedMat.opacity = 0.32;
+              clonedMat.depthWrite = false;
+              return clonedMat;
+            }
+            return mat;
+          };
+          mesh.material = Array.isArray(mesh.material)
+            ? mesh.material.map(adjustMaterial)
+            : adjustMaterial(mesh.material);
+        }
       }
       if (/spindle|tool|cutter|chuck/i.test(child.name) && !spindleCandidateRef.current) {
         spindleCandidateRef.current = child;
@@ -522,6 +550,7 @@ export const GLBCNCModel: React.FC<GLBCNCModelProps> = ({
     });
 
     clone.position.set(0, 0, 0);
+    clone.rotation.set(0, 0, 0);
     clone.scale.setScalar(1);
     clone.updateMatrixWorld(true);
 
@@ -534,11 +563,26 @@ export const GLBCNCModel: React.FC<GLBCNCModelProps> = ({
 
     const scaledBox = new THREE.Box3().setFromObject(clone);
     const center = scaledBox.getCenter(new THREE.Vector3());
+    const scaledSize = scaledBox.getSize(new THREE.Vector3());
     clone.position.set(-center.x, -scaledBox.min.y, -center.z);
     clone.updateMatrixWorld(true);
 
-    return clone;
+    return {
+      normalizedScene: clone,
+      metadata: {
+        meshCount,
+        boundingSize: [
+          Number(scaledSize.x.toFixed(3)),
+          Number(scaledSize.y.toFixed(3)),
+          Number(scaledSize.z.toFixed(3)),
+        ] as [number, number, number],
+      },
+    };
   }, [gltf.scene, isSoftwareGl]);
+
+  useEffect(() => {
+    onLoaded?.(metadata);
+  }, [metadata, onLoaded]);
 
   useFrame((_, delta) => {
     if (!spinSpindle || isSoftwareGl || !spindleCandidateRef.current) return;

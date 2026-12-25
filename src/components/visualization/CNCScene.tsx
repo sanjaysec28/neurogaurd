@@ -23,12 +23,17 @@ import {
   TrainingDistributionCheck,
 } from '../../data/cncSensors';
 import type { StoredPrediction } from '../../services/predictionService';
-import { CNC_GLB_MODEL_URL, GLBCNCModel, ProceduralCNCModel } from './CNCModel';
+import {
+  CNC_GLB_MODEL_URL,
+  GLBCNCModel,
+  GlbLoadMetadata,
+  ProceduralCNCModel,
+} from './CNCModel';
 import { HotspotOverlay, HotspotProjector } from './SensorHotspots';
 
 const GLB_MODEL_URL = CNC_GLB_MODEL_URL;
-const DEFAULT_CAMERA_POSITION: [number, number, number] = [3.55, 2.05, 3.95];
-const DEFAULT_CAMERA_TARGET: [number, number, number] = [0.1, 0.98, 0.05];
+const DEFAULT_CAMERA_POSITION: [number, number, number] = [3.75, 2.25, 4.55];
+const DEFAULT_CAMERA_TARGET: [number, number, number] = [0, 1.15, 0];
 
 const _vecDir = new THREE.Vector3();
 
@@ -161,6 +166,7 @@ interface InnerSceneProps extends CNCSceneProps {
   isSoftwareGl: boolean;
   glbStatus: GlbLoadStatus;
   onGlbError: () => void;
+  onGlbLoaded: (meta: GlbLoadMetadata) => void;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
   hotspotElementsRef: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
   onReadyInvalidate: (fn: () => void) => void;
@@ -175,6 +181,7 @@ const InnerScene: React.FC<InnerSceneProps> = ({
   isSoftwareGl,
   glbStatus,
   onGlbError,
+  onGlbLoaded,
   controlsRef,
   hotspotElementsRef,
   onReadyInvalidate,
@@ -241,19 +248,20 @@ const InnerScene: React.FC<InnerSceneProps> = ({
 
       {glbStatus === 'loaded' ? (
         <ModelErrorBoundary onError={onGlbError} fallback={proceduralFallback}>
-          <Suspense fallback={proceduralFallback}>
+          <Suspense fallback={null}>
             <GLBCNCModel
               url={GLB_MODEL_URL}
               selectedComponent={selectedHotspot?.targetComponent ?? null}
               spinSpindle={spinSpindle}
               isSoftwareGl={isSoftwareGl}
               predictionStatus={predictionStatus}
+              onLoaded={onGlbLoaded}
             />
           </Suspense>
         </ModelErrorBoundary>
-      ) : (
+      ) : glbStatus === 'missing' || glbStatus === 'error' ? (
         proceduralFallback
-      )}
+      ) : null}
 
       <HotspotProjector visible={showHotspots} hotspotElementsRef={hotspotElementsRef} />
 
@@ -293,14 +301,21 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
   const hotspotElementsRef = useRef<Record<string, HTMLDivElement | null>>({});
   const invalidateRef = useRef<() => void>(() => {});
   const [glbStatus, setGlbStatus] = useState<GlbLoadStatus>('checking');
+  const [glbMeta, setGlbMeta] = useState<GlbLoadMetadata | null>(null);
   const [probeTrigger, setProbeTrigger] = useState<number>(0);
+
+  const handleGlbLoaded = useCallback((meta: GlbLoadMetadata) => {
+    setGlbMeta(meta);
+    invalidateRef.current();
+  }, []);
 
   const checkGlbAvailability = useCallback(async (signal: AbortSignal) => {
     setGlbStatus('checking');
+    setGlbMeta(null);
     try {
       const response = await fetch(GLB_MODEL_URL, {
         method: 'GET',
-        cache: 'no-store',
+        cache: 'no-cache',
         signal,
       });
 
@@ -315,16 +330,43 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
         return;
       }
 
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength < 12) {
-        if (!signal.aborted) setGlbStatus('error');
-        return;
+      let headerBytes: Uint8Array;
+      if (response.body) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (total < 12) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          chunks.push(value);
+          total += value.byteLength;
+        }
+        void reader.cancel().catch(() => {});
+        if (total < 12) {
+          if (!signal.aborted) setGlbStatus('error');
+          return;
+        }
+        headerBytes = new Uint8Array(12);
+        let offset = 0;
+        for (const chunk of chunks) {
+          const copyLen = Math.min(chunk.byteLength, 12 - offset);
+          headerBytes.set(chunk.subarray(0, copyLen), offset);
+          offset += copyLen;
+          if (offset >= 12) break;
+        }
+      } else {
+        const buffer = await response.arrayBuffer();
+        if (buffer.byteLength < 12) {
+          if (!signal.aborted) setGlbStatus('error');
+          return;
+        }
+        headerBytes = new Uint8Array(buffer, 0, 12);
       }
 
-      const view = new DataView(buffer);
+      const view = new DataView(headerBytes.buffer, headerBytes.byteOffset, 12);
       const magic = view.getUint32(0, true);
-      const firstByte = view.getUint8(0);
-      if (magic === 0x46546c67 || firstByte === 0x7b) {
+      const version = view.getUint32(4, true);
+      if (magic === 0x46546c67 && version === 2) {
         if (!signal.aborted) setGlbStatus('loaded');
       } else {
         if (!signal.aborted) setGlbStatus('error');
@@ -384,6 +426,8 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
     <div
       data-testid="cnc-canvas-container"
       data-glb-status={glbStatus}
+      data-glb-rendered={String(glbStatus === 'loaded' && Boolean(glbMeta && glbMeta.meshCount > 0))}
+      data-glb-mesh-count={glbMeta?.meshCount ?? 0}
       data-software-gl={String(isSoftwareGl)}
       className="relative w-full h-[320px] sm:h-[390px] lg:h-[430px] bg-[#0F1B2D] overflow-hidden select-none"
     >
@@ -399,7 +443,7 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
         }}
         camera={{
           position: DEFAULT_CAMERA_POSITION,
-          fov: 36,
+          fov: 38,
           near: 0.1,
           far: 60,
         }}
@@ -408,7 +452,11 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
           {...props}
           isSoftwareGl={isSoftwareGl}
           glbStatus={glbStatus}
-          onGlbError={() => setGlbStatus('error')}
+          onGlbError={() => {
+            setGlbMeta(null);
+            setGlbStatus('error');
+          }}
+          onGlbLoaded={handleGlbLoaded}
           controlsRef={controlsRef}
           hotspotElementsRef={hotspotElementsRef}
           onReadyInvalidate={(fn) => {
@@ -440,10 +488,14 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
       </div>
 
       {/* Loading GLB indicator */}
-      {glbStatus === 'checking' && (
+      {(glbStatus === 'checking' || (glbStatus === 'loaded' && !glbMeta)) && (
         <div className="absolute bottom-3 left-3 z-20 flex items-center gap-2 bg-[#0B1424]/95 border border-slate-600/70 rounded-lg px-3 py-1.5 text-[11px] text-slate-200 shadow-md">
           <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
-          <span>Checking 3D CNC asset...</span>
+          <span>
+            {glbStatus === 'checking'
+              ? 'Checking 3D CNC asset...'
+              : 'Loading CNC Vertical Machining Centre GLB...'}
+          </span>
         </div>
       )}
 
@@ -457,8 +509,8 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
             <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
             <span className="leading-snug">
               {glbStatus === 'missing'
-                ? 'Local GLB asset missing at public/models/cnc-vertical-machining-centre.glb — displaying procedural 3D CNC reference.'
-                : 'Unable to parse public/models/cnc-vertical-machining-centre.glb — displaying procedural 3D CNC reference.'}
+                ? 'Local GLB asset missing at public/models/cnc-vertical-machining-centre4.glb — displaying procedural 3D CNC reference.'
+                : 'Unable to parse public/models/cnc-vertical-machining-centre4.glb — displaying procedural 3D CNC reference.'}
             </span>
           </div>
           <button
