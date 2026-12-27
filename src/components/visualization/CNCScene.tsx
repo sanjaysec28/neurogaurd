@@ -29,7 +29,7 @@ import {
   GlbLoadMetadata,
   ProceduralCNCModel,
 } from './CNCModel';
-import { HotspotOverlay, HotspotProjector } from './SensorHotspots';
+import { HotspotLeaderRefs, HotspotOverlay, HotspotProjector } from './SensorHotspots';
 
 const GLB_MODEL_URL = CNC_GLB_MODEL_URL;
 const DEFAULT_CAMERA_POSITION: [number, number, number] = [3.75, 2.25, 4.55];
@@ -169,6 +169,7 @@ interface InnerSceneProps extends CNCSceneProps {
   onGlbLoaded: (meta: GlbLoadMetadata) => void;
   controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
   hotspotElementsRef: React.MutableRefObject<Record<string, HTMLDivElement | null>>;
+  leaderElementsRef: React.MutableRefObject<Record<string, HotspotLeaderRefs | undefined>>;
   onReadyInvalidate: (fn: () => void) => void;
 }
 
@@ -184,6 +185,7 @@ const InnerScene: React.FC<InnerSceneProps> = ({
   onGlbLoaded,
   controlsRef,
   hotspotElementsRef,
+  leaderElementsRef,
   onReadyInvalidate,
 }) => {
   const { invalidate } = useThree();
@@ -263,7 +265,11 @@ const InnerScene: React.FC<InnerSceneProps> = ({
         proceduralFallback
       ) : null}
 
-      <HotspotProjector visible={showHotspots} hotspotElementsRef={hotspotElementsRef} />
+      <HotspotProjector
+        visible={showHotspots}
+        hotspotElementsRef={hotspotElementsRef}
+        leaderElementsRef={leaderElementsRef}
+      />
 
       <OrbitControls
         ref={controlsRef}
@@ -299,6 +305,7 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
   const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const hotspotElementsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const leaderElementsRef = useRef<Record<string, HotspotLeaderRefs | undefined>>({});
   const invalidateRef = useRef<() => void>(() => {});
   const [glbStatus, setGlbStatus] = useState<GlbLoadStatus>('checking');
   const [glbMeta, setGlbMeta] = useState<GlbLoadMetadata | null>(null);
@@ -459,6 +466,7 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
           onGlbLoaded={handleGlbLoaded}
           controlsRef={controlsRef}
           hotspotElementsRef={hotspotElementsRef}
+          leaderElementsRef={leaderElementsRef}
           onReadyInvalidate={(fn) => {
             invalidateRef.current = fn;
           }}
@@ -473,6 +481,7 @@ export const CNCScene = forwardRef<CNCSceneHandle, CNCSceneProps>((props, ref) =
         latestPrediction={props.latestPrediction}
         distributionCheck={props.distributionCheck}
         hotspotElementsRef={hotspotElementsRef}
+        leaderElementsRef={leaderElementsRef}
       />
 
       {/* Top-Left Machine Designation Tag */}

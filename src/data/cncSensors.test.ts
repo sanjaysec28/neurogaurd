@@ -58,3 +58,22 @@ test('formats sensor values safely when prediction is absent or present', () => 
     '1450 rpm'
   );
 });
+
+test('keeps all 5 hotspot component anchors and labels tightly bound to normalized GLB CNC geometry', () => {
+  for (const spot of CNC_SENSOR_HOTSPOTS) {
+    assert.equal(spot.position.length, 3);
+    assert.equal(spot.labelPosition.length, 3);
+    for (const coord of [...spot.position, ...spot.labelPosition]) {
+      assert.equal(Number.isFinite(coord), true);
+    }
+    // Normalized CNC GLB bounds: x in [-1.3, 1.3], y in [0, 1.688], z in [-0.9, 0.9]
+    const [ax, ay, az] = spot.position;
+    const [lx, ly, lz] = spot.labelPosition;
+    assert.ok(ax >= -0.75 && ax <= 0.6, `anchor x out of bounds for ${spot.key}: ${ax}`);
+    assert.ok(ay >= 0.4 && ay <= 1.6, `anchor y out of bounds for ${spot.key}: ${ay}`);
+    assert.ok(az >= -0.6 && az <= 0.45, `anchor z out of bounds for ${spot.key}: ${az}`);
+    assert.ok(lx >= -1.0 && lx <= 0.75, `label x out of bounds for ${spot.key}: ${lx}`);
+    assert.ok(ly >= 0.4 && ly <= 1.7, `label y out of bounds for ${spot.key}: ${ly}`);
+    assert.ok(lz >= -0.6 && lz <= 0.55, `label z out of bounds for ${spot.key}: ${lz}`);
+  }
+});

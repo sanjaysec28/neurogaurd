@@ -16,6 +16,7 @@ export interface CncSensorHotspotSpec {
   shortLabel: string;
   targetComponent: CncTargetComponent;
   position: [number, number, number];
+  labelPosition: [number, number, number];
   conceptualPlacement: string;
   measurementConcept: string;
   sourceDescription: string;
@@ -86,8 +87,9 @@ export const CNC_SENSOR_HOTSPOTS: readonly CncSensorHotspotSpec[] = [
     unit: 'K',
     shortLabel: 'Air Temp',
     targetComponent: 'enclosure',
-    position: [-0.82, 1.38, 0.35],
-    conceptualPlacement: 'Near the outer machine enclosure / ambient environment',
+    position: [-0.67, 1.38, 0.3],
+    labelPosition: [-0.95, 1.48, 0.34],
+    conceptualPlacement: 'Near the upper-left exterior of the CNC machine enclosure',
     measurementConcept: 'Conceptual ambient temperature probe or RTD',
     sourceDescription:
       'Manually entered on the Predict page (or sampled from AI4I 2020 test inputs); physical RTD hardware is not connected.',
@@ -98,8 +100,10 @@ export const CNC_SENSOR_HOTSPOTS: readonly CncSensorHotspotSpec[] = [
     unit: 'K',
     shortLabel: 'Process Temp',
     targetComponent: 'workpiece',
-    position: [0.22, 0.92, 0.72],
-    conceptualPlacement: 'Near the machining chamber / cutting thermal zone',
+    position: [0.1, 0.84, -0.14],
+    labelPosition: [0.42, 0.48, 0.42],
+    conceptualPlacement:
+      'Inside the machining chamber near the spindle/workpiece cutting zone (visible through the viewing window)',
     measurementConcept: 'Conceptual process-temperature measurement inside machining area',
     sourceDescription:
       'Manually entered on the Predict page; physical thermal sensors are not connected in this prototype.',
@@ -110,8 +114,10 @@ export const CNC_SENSOR_HOTSPOTS: readonly CncSensorHotspotSpec[] = [
     unit: 'rpm',
     shortLabel: 'Spindle Speed',
     targetComponent: 'spindle',
-    position: [0.02, 1.32, 0.7],
-    conceptualPlacement: 'Near the vertical spindle head and rotating tool holder',
+    position: [0.064, 1.16, -0.24],
+    labelPosition: [0.7, 1.18, -0.22],
+    conceptualPlacement:
+      'Directly near the vertical spindle head and rotating spindle assembly inside the upper machining chamber',
     measurementConcept: 'Conceptual rotary encoder or spindle-drive speed feedback',
     sourceDescription:
       'Manually entered on the Predict page and forwarded to the FastAPI StandardScaler + NeuroGuard MLP backend.',
@@ -122,8 +128,10 @@ export const CNC_SENSOR_HOTSPOTS: readonly CncSensorHotspotSpec[] = [
     unit: 'Nm',
     shortLabel: 'Spindle Torque',
     targetComponent: 'spindleMotor',
-    position: [0.04, 1.9, 0.16],
-    conceptualPlacement: 'Near the upper spindle motor housing / spindle drive',
+    position: [0.066, 1.5, -0.466],
+    labelPosition: [0.38, 1.66, -0.54],
+    conceptualPlacement:
+      'Near the upper spindle motor and drive housing above/behind the spindle-head assembly',
     measurementConcept: 'Conceptual torque transducer or drive load telemetry',
     sourceDescription:
       'Manually entered on the Predict page; represents mechanical load fed into the trained PyTorch MLP.',
@@ -134,8 +142,10 @@ export const CNC_SENSOR_HOTSPOTS: readonly CncSensorHotspotSpec[] = [
     unit: 'min',
     shortLabel: 'Tool Wear',
     targetComponent: 'controllerTool',
-    position: [1.12, 1.22, 0.92],
-    conceptualPlacement: 'Near the CNC control pendant & cutting-tool life register',
+    position: [-0.305, 1.18, -0.28],
+    labelPosition: [-0.92, 0.68, 0.28],
+    conceptualPlacement:
+      'Near the cutting tool holder and automatic tool-changing (ATC) magazine area (tracked by CNC controller)',
     measurementConcept:
       'Accumulated cutting-tool usage time tracked as a tool-life counter in the CNC controller',
     sourceDescription:

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import type { CncTargetComponent } from '../../data/cncSensors';
+import { CNC_SENSOR_HOTSPOTS, type CncTargetComponent } from '../../data/cncSensors';
 
 export interface CNCModelProps {
   selectedComponent: CncTargetComponent | null;
@@ -65,6 +65,12 @@ const HIGHLIGHT_ANCHORS: Record<CncTargetComponent, [number, number, number]> = 
   spindleMotor: [0.04, 1.9, 0.16],
   controllerTool: [1.12, 1.22, 0.92],
 };
+
+const GLB_HIGHLIGHT_ANCHORS: Record<CncTargetComponent, [number, number, number]> =
+  CNC_SENSOR_HOTSPOTS.reduce((acc, spot) => {
+    acc[spot.targetComponent] = spot.position;
+    return acc;
+  }, {} as Record<CncTargetComponent, [number, number, number]>);
 
 export const ProceduralCNCModel: React.FC<CNCModelProps> = ({
   selectedComponent,
@@ -593,8 +599,8 @@ export const GLBCNCModel: React.FC<GLBCNCModelProps> = ({
     <group name="glb-cnc-vertical-machining-centre">
       <primitive object={normalizedScene} />
       {selectedComponent && (
-        <mesh position={HIGHLIGHT_ANCHORS[selectedComponent]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.24, 0.012, 12, 36]} />
+        <mesh position={GLB_HIGHLIGHT_ANCHORS[selectedComponent]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.18, 0.01, 12, 36]} />
           <meshBasicMaterial color="#38bdf8" transparent opacity={0.85} />
         </mesh>
       )}
